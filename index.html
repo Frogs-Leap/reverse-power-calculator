@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reverse Power Calculator</title>
+<meta name="description" content="Reverse power from VSWR and forward power.">
+<meta name="theme-color" content="#005AC8">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reverse Power">
+<meta name="application-name" content="Reverse Power">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --blue: #005AC8;
+    --blue-hi: #2f7fe6;
+    --bg: #0a1424;
+    --card: #12203a;
+    --field: #0c1830;
+    --line: #24395e;
+    --text: #eef3fb;
+    --muted: #93a6c6;
+    --error: #ff8a8a;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-text-size-adjust: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  header {
+    background: linear-gradient(180deg, var(--blue) 0%, #004aa6 100%);
+    padding: calc(env(safe-area-inset-top) + 14px) 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  header img { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 650; letter-spacing: .2px; }
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 20px 16px calc(env(safe-area-inset-bottom) + 24px);
+    padding-left: calc(env(safe-area-inset-left) + 16px);
+    padding-right: calc(env(safe-area-inset-right) + 16px);
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: .95rem;
+    color: var(--muted);
+    margin: 0 0 8px 2px;
+    font-weight: 550;
+  }
+  .field + .field { margin-top: 18px; }
+  .row { display: flex; gap: 10px; }
+  input, select, button {
+    font: inherit;
+    font-size: 1.35rem; /* >= 16px prevents iOS zoom-on-focus */
+    color: var(--text);
+    background: var(--field);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    min-height: 58px;
+    outline: none;
+  }
+  input { width: 100%; padding: 0 16px; min-width: 0; flex: 1; }
+  input:focus, select:focus, button:focus-visible { border-color: var(--blue-hi); box-shadow: 0 0 0 3px rgba(47,127,230,.3); }
+  input::placeholder { color: #50648a; }
+  select {
+    flex: 0 0 104px;
+    padding: 0 34px 0 16px;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+    background-size: 6px 6px, 6px 6px;
+    background-repeat: no-repeat;
+  }
+  button { cursor: pointer; }
+  #sign { flex: 0 0 58px; font-weight: 700; padding: 0; }
+  #sign[hidden] { display: none; }
+  .result { text-align: center; padding: 22px 18px 24px; }
+  .result .title { color: var(--muted); font-size: .95rem; font-weight: 550; text-transform: uppercase; letter-spacing: 1.2px; }
+  .result .value {
+    margin-top: 8px;
+    font-size: clamp(2.4rem, 13vw, 3.6rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    word-break: break-all;
+  }
+  .result .unit { font-size: 1.4rem; font-weight: 600; color: var(--muted); margin-left: 6px; }
+  .result .msg { margin-top: 10px; min-height: 1.4em; font-size: 1rem; color: var(--muted); }
+  .result .msg.error { color: var(--error); }
+  .result.is-empty .value { color: #4a5f86; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="" width="40" height="40">
+  <h1>Reverse Power</h1>
+</header>
+<main>
+  <form class="card" id="form" autocomplete="off" novalidate>
+    <div class="field">
+      <label for="vswr">VSWR</label>
+      <input id="vswr" name="vswr" type="text" inputmode="decimal" enterkeyhint="next" placeholder="e.g. 1.5" spellcheck="false" autocorrect="off" autocapitalize="off">
+    </div>
+    <div class="field">
+      <label for="power">Forward Power</label>
+      <div class="row">
+        <button type="button" id="sign" aria-label="Toggle minus sign" hidden>&plusmn;</button>
+        <input id="power" name="power" type="text" inputmode="decimal" enterkeyhint="done" placeholder="e.g. 100" spellcheck="false" autocorrect="off" autocapitalize="off">
+        <select id="unit" name="unit" aria-label="Forward power unit">
+          <option value="W" selected>W</option>
+          <option value="mW">mW</option>
+          <option value="dBm">dBm</option>
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <section class="card result is-empty" id="resultCard" aria-live="polite">
+    <div class="title">Reverse Power</div>
+    <div class="value"><span id="out">&ndash;</span><span class="unit">mW</span></div>
+    <div class="msg" id="msg"></div>
+  </section>
+</main>
+
+<script>
+// BEGIN CALC
+// Pure calculation, kept free of DOM code so it can be tested on its own.
+// Returns { ok: true, mw: Number, text: "0.00" } or { ok: false, empty: Boolean, error: String }.
+function parseNum(s) {
+  s = String(s == null ? "" : s).trim().replace(",", ".");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
+  return Number(s);
+}
+
+function formatMw(v) {
+  // Always two digits after the decimal point, no thousands separator.
+  var t = v.toFixed(2);
+  return t === "-0.00" ? "0.00" : t;
+}
+
+function calcReverse(vswrText, powerText, unit) {
+  var vt = String(vswrText == null ? "" : vswrText).trim();
+  var pt = String(powerText == null ? "" : powerText).trim();
+  if (vt === "" || pt === "") return { ok: false, empty: true, error: "Enter VSWR and forward power." };
+
+  var vswr = parseNum(vt);
+  if (isNaN(vswr)) return { ok: false, error: "VSWR must be a number." };
+  if (vswr < 1) return { ok: false, error: "VSWR must be 1 or greater." };
+
+  var power = parseNum(pt);
+  if (isNaN(power)) return { ok: false, error: "Forward power must be a number." };
+
+  var fwdMw;
+  if (unit === "dBm") {
+    fwdMw = Math.pow(10, power / 10);
+  } else {
+    if (power < 0) return { ok: false, error: "Forward power can't be negative." };
+    fwdMw = unit === "W" ? power * 1000 : power;
+  }
+
+  var g = (vswr - 1) / (vswr + 1);
+  var revMw = fwdMw * g * g;
+  if (!isFinite(revMw)) return { ok: false, error: "That number is too large." };
+
+  return { ok: true, mw: revMw, text: formatMw(revMw) };
+}
+// END CALC
+
+(function () {
+  var vswr = document.getElementById("vswr");
+  var power = document.getElementById("power");
+  var unit = document.getElementById("unit");
+  var sign = document.getElementById("sign");
+  var out = document.getElementById("out");
+  var msg = document.getElementById("msg");
+  var card = document.getElementById("resultCard");
+
+  function update() {
+    // iOS decimal keypads have no minus key, so offer a ± toggle for dBm only.
+    sign.hidden = unit.value !== "dBm";
+    var r = calcReverse(vswr.value, power.value, unit.value);
+    if (r.ok) {
+      out.textContent = r.text;
+      msg.textContent = "";
+      msg.className = "msg";
+      card.classList.remove("is-empty");
+    } else {
+      out.textContent = "–";
+      msg.textContent = r.error;
+      msg.className = r.empty ? "msg" : "msg error";
+      card.classList.add("is-empty");
+    }
+  }
+
+  sign.addEventListener("click", function () {
+    var v = power.value.trim();
+    power.value = v.charAt(0) === "-" ? v.slice(1) : "-" + v;
+    update();
+    power.focus();
+  });
+
+  vswr.addEventListener("input", update);
+  power.addEventListener("input", update);
+  unit.addEventListener("change", update);
+
+  vswr.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); power.focus(); }
+  });
+  power.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); power.blur(); }
+  });
+  document.getElementById("form").addEventListener("submit", function (e) { e.preventDefault(); });
+
+  update();
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("service-worker.js").catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
